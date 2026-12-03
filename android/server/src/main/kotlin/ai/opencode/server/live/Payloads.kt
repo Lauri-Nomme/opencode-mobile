@@ -343,6 +343,7 @@ internal data class MessagePayload(
     val retry: RetryPayload? = null,
     /** `idle`: how the run ended (`succeeded`, `failed`, `interrupted`). */
     val outcome: String? = null,
+    /** `time.created`/`time.completed`, in epoch milliseconds. */
     val time: MessageTimePayload? = null,
 ) {
     companion object {
@@ -353,7 +354,9 @@ internal data class MessagePayload(
             val c = element.obj()
             val id = c.req("id") { it.str() }
             val type = c.req("type") { it.str() }
-            val base = MessagePayload(id, type)
+            // Decode `time` on every message type: the transcript stamps prompts and replies with
+            // `time.created` / `time.completed`.
+            val base = MessagePayload(id, type, time = c.opt("time", decoded(MessageTimePayload.serializer())))
             return when (type) {
                 "user" -> base.copy(
                     text = c.opt("text") { it.str() },

@@ -256,7 +256,13 @@ internal fun transcriptItems(message: MessagePayload): List<OpenCodeTranscriptIt
         val quotes = OpenCodePromptPresentation.quotes(message.metadata)
         val shown = text.trimmedWhitespace()
         if (shown.isNotEmpty() || quotes.isNotEmpty()) {
-            items += OpenCodeTranscriptItem.UserText(message.id, shown, OpenCodePromptSource.of(message.text, message.metadata), quotes)
+            items += OpenCodeTranscriptItem.UserText(
+                message.id,
+                shown,
+                OpenCodePromptSource.of(message.text, message.metadata),
+                quotes,
+                createdAtMillis = message.time?.created?.toLong(),
+            )
         }
         items
     }
@@ -270,13 +276,13 @@ internal fun transcriptItems(message: MessagePayload): List<OpenCodeTranscriptIt
                     val partID = "${message.id}-text-$textOrdinal"
                     textOrdinal += 1
                     val text = part.text?.trimmedWhitespace()?.nonEmpty ?: return@mapNotNull null
-                    OpenCodeTranscriptItem.AssistantMarkdown(partID, text)
+                    OpenCodeTranscriptItem.AssistantMarkdown(partID, text, createdAtMillis = message.time?.completed?.toLong() ?: message.time?.created?.toLong())
                 }
                 "reasoning" -> {
                     val partID = "${message.id}-reasoning-$reasoningOrdinal"
                     reasoningOrdinal += 1
                     val text = part.text?.trimmedWhitespace()?.nonEmpty ?: return@mapNotNull null
-                    OpenCodeTranscriptItem.Reasoning(partID, text)
+                    OpenCodeTranscriptItem.Reasoning(partID, text, createdAtMillis = message.time?.completed?.toLong() ?: message.time?.created?.toLong())
                 }
                 "tool" -> {
                     val partID = "${message.id}-tool-${part.id ?: "unknown"}"
