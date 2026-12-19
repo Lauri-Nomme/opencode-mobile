@@ -10,15 +10,31 @@ val appLanguages = listOf(
     "sv", "tg", "th", "tk", "tr", "uk", "uz", "vi", "zh-rCN", "zh-rTW",
 )
 
+// Fork builds report the upstream Android release they sit on plus the fork's commit:
+// "0.9.11+ltf.<short sha>". Upstream CI still sets OC_VERSION_NAME / OC_VERSION_CODE.
+fun git(vararg args: String): String? = runCatching {
+    val output = providers.exec {
+        commandLine("git", "-C", rootProject.projectDir.absolutePath, *args)
+        isIgnoreExitValue = true
+    }
+    output.standardOutput.asText.get().trim().takeIf { output.result.get().exitValue == 0 && it.isNotEmpty() }
+}.getOrNull()
+
+val upstreamVersion = git("tag", "--merged", "HEAD", "--list", "android/v*", "--sort=-v:refname")
+    ?.lineSequence()?.firstOrNull()?.removePrefix("android/v")
+val gitSha = git("rev-parse", "--short=7", "HEAD")
+val forkVersion = upstreamVersion?.let { "$it+ltf" + (gitSha?.let { sha -> ".$sha" } ?: "") }
+
 android {
     namespace = "ai.opencode.app"
     defaultConfig {
         applicationId = "ai.opencode.mobilecode"
         // CI stamps builds so testers can tell them apart: the version code (each build installs
-        // over the last), the release's version (OC_VERSION_NAME) for releases, else the short
-        // commit SHA in the name.
+        // over the last), the release's version (OC_VERSION_NAME) for releases, else the fork's
+        // upstream version and short commit SHA.
         versionCode = providers.environmentVariable("OC_VERSION_CODE").orNull?.toIntOrNull() ?: 1
         versionName = providers.environmentVariable("OC_VERSION_NAME").orNull
+            ?: forkVersion
             ?: ("0.1.0" + (providers.environmentVariable("OC_VERSION_SUFFIX").orNull?.let { "-$it" } ?: ""))
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
